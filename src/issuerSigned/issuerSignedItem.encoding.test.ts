@@ -154,3 +154,79 @@ describe("issuerSignedItem byte-level smoke tests", () => {
     expect(items?.[0]).toEqual(expectedTag24Bytes);
   });
 });
+
+describe("issuerSignedItem byte-level tests — mixed-type maps", () => {
+  const issueDate = new Date("2020-03-15T00:00:00Z");
+  const expiryDate = new Date("2030-03-14T00:00:00Z");
+
+  const qualification = (dateFormat?: DateFormat): DataElement => ({
+    elementIdentifier: "qualification",
+    elementValue: [
+      new Map<string, string | Date>([
+        ["category_code", "B"],
+        ["issue_date", issueDate],
+        ["expiry_date", expiryDate],
+      ]),
+      new Map<string, string | Date>([
+        ["vehicle_category_code", "A1"],
+        ["issue_date", issueDate],
+        ["expiry_date", expiryDate],
+      ]),
+    ],
+    ...(dateFormat === undefined ? {} : { dateFormat }),
+  });
+
+  const hexOfFirstItem = async (element: DataElement) => {
+    const result = await buildIssuerSignedItems(
+      makeNameSpaces([["org.iso.18013.5.1", [element]]]),
+    );
+    const items = result.issuerSignedItemBytes.get("org.iso.18013.5.1");
+    return Buffer.from(items?.[0] ?? []).toString("hex");
+  };
+
+  it("encodes a single map mixing a string and a Date as full-date (Tag 1004)", async () => {
+    // 24(<<{"digestID": 42, "random": h'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    //       "elementIdentifier": "licence_category",
+    //       "elementValue": {"category_code": "B", "issue_date": 1004("2020-03-15")}}>>)
+    const hex = await hexOfFirstItem({
+      elementIdentifier: "licence_category",
+      elementValue: new Map<string, string | Date>([
+        ["category_code", "B"],
+        ["issue_date", issueDate],
+      ]),
+      dateFormat: DateFormat.FullDate,
+    });
+
+    expect(hex).toBe(
+      "d818587ea4686469676573744944182a6672616e646f6d50aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa71656c656d656e744964656e746966696572706c6963656e63655f63617465676f72796c656c656d656e7456616c7565a26d63617465676f72795f636f646561426a69737375655f64617465d903ec6a323032302d30332d3135",
+    );
+  });
+
+  it("encodes the qualification example with default date-time dates (Tag 0)", async () => {
+    // 24(<<{"digestID": 42, "random": h'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    //       "elementIdentifier": "qualification",
+    //       "elementValue": [
+    //         {"category_code": "B", "issue_date": 0("2020-03-15T00:00:00Z"), "expiry_date": 0("2030-03-14T00:00:00Z")},
+    //         {"vehicle_category_code": "A1", "issue_date": 0("2020-03-15T00:00:00Z"), "expiry_date": 0("2030-03-14T00:00:00Z")}
+    //       ]}>>)
+    const hex = await hexOfFirstItem(qualification());
+
+    expect(hex).toBe(
+      "d818590103a4686469676573744944182a6672616e646f6d50aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa71656c656d656e744964656e7469666965726d7175616c696669636174696f6e6c656c656d656e7456616c756582a36d63617465676f72795f636f646561426a69737375655f64617465c074323032302d30332d31355430303a30303a30305a6b6578706972795f64617465c074323033302d30332d31345430303a30303a30305aa37576656869636c655f63617465676f72795f636f64656241316a69737375655f64617465c074323032302d30332d31355430303a30303a30305a6b6578706972795f64617465c074323033302d30332d31345430303a30303a30305a",
+    );
+  });
+
+  it("encodes the qualification example with full-date dates (Tag 1004)", async () => {
+    // 24(<<{"digestID": 42, "random": h'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    //       "elementIdentifier": "qualification",
+    //       "elementValue": [
+    //         {"category_code": "B", "issue_date": 1004("2020-03-15"), "expiry_date": 1004("2030-03-14")},
+    //         {"vehicle_category_code": "A1", "issue_date": 1004("2020-03-15"), "expiry_date": 1004("2030-03-14")}
+    //       ]}>>)
+    const hex = await hexOfFirstItem(qualification(DateFormat.FullDate));
+
+    expect(hex).toBe(
+      "d81858e3a4686469676573744944182a6672616e646f6d50aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa71656c656d656e744964656e7469666965726d7175616c696669636174696f6e6c656c656d656e7456616c756582a36d63617465676f72795f636f646561426a69737375655f64617465d903ec6a323032302d30332d31356b6578706972795f64617465d903ec6a323033302d30332d3134a37576656869636c655f63617465676f72795f636f64656241316a69737375655f64617465d903ec6a323032302d30332d31356b6578706972795f64617465d903ec6a323033302d30332d3134",
+    );
+  });
+});
