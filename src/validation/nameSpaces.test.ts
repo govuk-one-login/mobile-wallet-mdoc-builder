@@ -318,20 +318,39 @@ describe("nameSpacesSchema — dateFormat cross-field rule", () => {
       ).toBe(false);
     });
 
-    // A mixed date/non-date map holds a Date, so it is date-typed and the
-    // dateFormat rule stays silent — the failure is homogeneity only.
-    it("reports homogeneity, not dateFormat, for a mixed map", () => {
+    it("accepts a mixed map holding a Date with a dateFormat", () => {
+      expect(
+        accepts(
+          nameSpaces([
+            [
+              "ns",
+              [
+                element({
+                  elementValue: new Map<string, Date | number>([
+                    ["issued", new Date("2020-01-01")],
+                    ["count", 1],
+                  ]),
+                  dateFormat: DateFormat.FullDate,
+                }),
+              ],
+            ],
+          ]),
+        ),
+      ).toBe(true);
+    });
+
+    it("rejects a mixed map with no Date and a dateFormat", () => {
       const result = nameSpacesSchema.safeParse(
         nameSpaces([
           [
             "ns",
             [
               element({
-                elementValue: new Map<string, Date | number>([
-                  ["issued", new Date("2020-01-01")],
+                elementValue: new Map<string, string | number>([
+                  ["name", "Smith"],
                   ["count", 1],
                 ]),
-                dateFormat: DateFormat.FullDate,
+                dateFormat: DateFormat.DateTime,
               }),
             ],
           ],
@@ -339,11 +358,12 @@ describe("nameSpacesSchema — dateFormat cross-field rule", () => {
       );
       if (result.success) throw new Error("expected failure");
 
-      const messages = result.error.issues.map((issue) => issue.message);
-      expect(messages).toContain("all values must be the same primitive type");
-      expect(messages).not.toContain(
-        "dateFormat must not be provided when elementValue is not date-typed",
-      );
+      const errors = mapZodErrorToValidationErrors(result.error);
+      expect(errors).toContainEqual({
+        field: "ns[0].dateFormat",
+        message:
+          "dateFormat must not be provided when elementValue is not date-typed",
+      });
     });
   });
 
@@ -375,6 +395,30 @@ describe("nameSpacesSchema — dateFormat cross-field rule", () => {
               [
                 element({
                   elementValue: [new Map([["issued", new Date("2020-01-01")]])],
+                }),
+              ],
+            ],
+          ]),
+        ),
+      ).toBe(true);
+    });
+
+    it("accepts an array of mixed Maps where any Map holds a Date, with a dateFormat", () => {
+      expect(
+        accepts(
+          nameSpaces([
+            [
+              "ns",
+              [
+                element({
+                  elementValue: [
+                    new Map<string, string | Date>([
+                      ["category_code", "B"],
+                      ["issue_date", new Date("2020-03-15")],
+                    ]),
+                    new Map<string, string>([["category_code", "A1"]]),
+                  ],
+                  dateFormat: DateFormat.FullDate,
                 }),
               ],
             ],

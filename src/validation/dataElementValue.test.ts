@@ -84,27 +84,28 @@ describe("dataElementValueSchema — primitive arrays", () => {
 });
 
 describe("dataElementValueSchema — primitive maps", () => {
-  it("accepts a homogeneous map of numbers", () => {
+  it("rejects an empty map", () => {
+    expect(accepts(new Map())).toBe(false);
+  });
+
+  it("accepts a map mixing primitive types", () => {
     expect(
       accepts(
-        new Map([
-          ["a", 1],
-          ["b", 2],
+        new Map<string, unknown>([
+          ["category_code", "B"],
+          ["count", 1],
+          ["issue_date", new Date("2020-03-15")],
         ]),
       ),
     ).toBe(true);
   });
 
-  it("rejects an empty map", () => {
-    expect(accepts(new Map())).toBe(false);
-  });
-
-  it("rejects a map with mixed value types", () => {
+  it("validates each value in a mixed map", () => {
     expect(
       accepts(
         new Map<string, unknown>([
           ["a", 1],
-          ["b", "two"],
+          ["b", ""],
         ]),
       ),
     ).toBe(false);
@@ -140,25 +141,43 @@ describe("dataElementValueSchema — primitive maps", () => {
 });
 
 describe("dataElementValueSchema — arrays of maps", () => {
-  it("accepts an array of homogeneous maps", () => {
+  it("accepts an array of maps", () => {
     expect(accepts([new Map([["a", 1]]), new Map([["b", 2]])])).toBe(true);
   });
 
   it("rejects an array containing an empty map", () => {
-    // The empty-outer-array case is covered by the primitive-arrays branch;
-    // this exercises the arrays-of-maps "each map must not be empty" rule.
+    // `[]` is rejected by the array length bounds; this exercises the
+    // array-of-maps "each map must not be empty" rule.
     expect(accepts([new Map()])).toBe(false);
   });
 
-  it("rejects when an individual map has mixed value types", () => {
+  it("accepts a complex shape: maps with different keys, each mixing a string and Dates", () => {
     expect(
       accepts([
         new Map<string, unknown>([
-          ["a", 1],
-          ["b", "two"],
+          ["category_code", "B"],
+          ["issue_date", new Date("2020-03-15")],
+          ["expiry_date", new Date("2030-03-14")],
+        ]),
+        new Map<string, unknown>([
+          ["vehicle_category_code", "A1"],
+          ["issue_date", new Date("2020-03-15")],
+          ["expiry_date", new Date("2030-03-14")],
         ]),
       ]),
-    ).toBe(false);
+    ).toBe(true);
+  });
+
+  it("rejects an array mixing a map and a primitive", () => {
+    expect(accepts([new Map([["a", 1]]), "x"])).toBe(false);
+  });
+
+  it("rejects a nested array inside an array", () => {
+    expect(accepts([[1]])).toBe(false);
+  });
+
+  it("rejects a map holding an array value", () => {
+    expect(accepts(new Map<string, unknown>([["a", [1]]]))).toBe(false);
   });
 
   it("rejects an array containing a map with a non-string (numeric) key", () => {
@@ -169,9 +188,8 @@ describe("dataElementValueSchema — arrays of maps", () => {
     expect(accepts([new Map([["名前", "x"]])])).toBe(false);
   });
 
-  it("rejects an array where maps have different primitive types", () => {
-    // All maps in an array must share one primitive type.
-    expect(accepts([new Map([["a", 1]]), new Map([["b", "two"]])])).toBe(false);
+  it("accepts an array where maps have different primitive types", () => {
+    expect(accepts([new Map([["a", 1]]), new Map([["b", "two"]])])).toBe(true);
   });
 
   it("rejects an array of maps over the maximum length", () => {
@@ -196,23 +214,5 @@ describe("dataElementValueSchema — arrays of maps", () => {
       (_, i) => [`k${i.toString()}`, i] as [string, number],
     );
     expect(accepts([new Map(entries)])).toBe(false);
-  });
-
-  it("accepts an array where every map is date-typed", () => {
-    expect(
-      accepts([
-        new Map([["issued", new Date("2020-01-01")]]),
-        new Map([["expires", new Date("2021-01-01")]]),
-      ]),
-    ).toBe(true);
-  });
-
-  it("rejects an array mixing a date-typed and a non-date-typed map", () => {
-    expect(
-      accepts([
-        new Map([["issued", new Date("2020-01-01")]]),
-        new Map([["count", 1]]),
-      ]),
-    ).toBe(false);
   });
 });

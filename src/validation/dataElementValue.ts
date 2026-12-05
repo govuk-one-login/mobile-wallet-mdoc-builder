@@ -56,9 +56,6 @@ const primitiveMapSchema = z
   .refine((map) => map.size >= minLength, { message: "must not be empty" })
   .refine((map) => map.size <= maxLength, {
     message: `must not exceed ${maxLength.toString()} entries`,
-  })
-  .refine((map) => isHomogeneous(map.values()), {
-    message: HOMOGENEITY_MESSAGE,
   });
 
 const primitiveMapArraySchema = z
@@ -70,9 +67,6 @@ const primitiveMapArraySchema = z
   })
   .refine((maps) => maps.every((map) => map.size <= maxLength), {
     message: `each map must not exceed ${maxLength.toString()} entries`,
-  })
-  .refine((maps) => isHomogeneous(maps.flatMap((map) => [...map.values()])), {
-    message: HOMOGENEITY_MESSAGE,
   });
 
 export const dataElementValueSchema = z.union([

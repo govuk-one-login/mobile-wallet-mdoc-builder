@@ -120,23 +120,26 @@ an optional `dateFormat`.
 > the code. See the maintainers section.
 
 **Collections** (`src/validation/dataElementValue.ts`). Arrays, maps, and arrays-of-maps must be
-non-empty and bounded, and must be **homogeneous** (see
+non-empty and bounded. Primitive arrays must also be **homogeneous**; map values and the maps of an
+array-of-maps may mix primitive types (see
 [Homogeneity and date-typing](#homogeneity-and-date-typing)):
 
-| Constraint                  | Rule                                       | Limit                                           | Error message                                          |
-| --------------------------- | ------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------ |
-| Primitive array min         | ≥ 1 (non-empty)                            | `VALIDATION_LIMITS.collections.minLength` = 1   | _(Zod default)_                                        |
-| Primitive array max         | ≤ 256                                      | `VALIDATION_LIMITS.collections.maxLength` = 256 | _(Zod default)_                                        |
-| Primitive array homogeneity | All values same primitive type             | —                                               | `all values must be the same primitive type`           |
-| Map min size                | ≥ 1 entry (non-empty)                      | `VALIDATION_LIMITS.collections.minLength` = 1   | `must not be empty`                                    |
-| Map max size                | ≤ 256 entries                              | `VALIDATION_LIMITS.collections.maxLength` = 256 | `must not exceed 256 entries`                          |
-| Map homogeneity             | All values same primitive type             | —                                               | `all values must be the same primitive type`           |
-| Map key charset             | Latin-1 (ISO/IEC 8859-1) only              | —                                               | `must contain only Latin1 (ISO/IEC 8859-1) characters` |
-| Array-of-maps min           | ≥ 1 map (non-empty)                        | `VALIDATION_LIMITS.collections.minLength` = 1   | _(Zod default)_                                        |
-| Array-of-maps max           | ≤ 256 maps                                 | `VALIDATION_LIMITS.collections.maxLength` = 256 | _(Zod default)_                                        |
-| Array-of-maps: each map     | Each map non-empty                         | `VALIDATION_LIMITS.collections.minLength` = 1   | `each map must not be empty`                           |
-| Array-of-maps: each map     | Each map ≤ 256 entries                     | `VALIDATION_LIMITS.collections.maxLength` = 256 | `each map must not exceed 256 entries`                 |
-| Array-of-maps homogeneity   | Uniform primitive type across **all** maps | —                                               | `all values must be the same primitive type`           |
+| Constraint                  | Rule                           | Limit                                           | Error message                                          |
+| --------------------------- | ------------------------------ | ----------------------------------------------- | ------------------------------------------------------ |
+| Primitive array min         | ≥ 1 (non-empty)                | `VALIDATION_LIMITS.collections.minLength` = 1   | _(Zod default)_                                        |
+| Primitive array max         | ≤ 256                          | `VALIDATION_LIMITS.collections.maxLength` = 256 | _(Zod default)_                                        |
+| Primitive array homogeneity | All values same primitive type | —                                               | `all values must be the same primitive type`           |
+| Map min size                | ≥ 1 entry (non-empty)          | `VALIDATION_LIMITS.collections.minLength` = 1   | `must not be empty`                                    |
+| Map max size                | ≤ 256 entries                  | `VALIDATION_LIMITS.collections.maxLength` = 256 | `must not exceed 256 entries`                          |
+| Map key charset             | Latin-1 (ISO/IEC 8859-1) only  | —                                               | `must contain only Latin1 (ISO/IEC 8859-1) characters` |
+| Array-of-maps min           | ≥ 1 map (non-empty)            | `VALIDATION_LIMITS.collections.minLength` = 1   | _(Zod default)_                                        |
+| Array-of-maps max           | ≤ 256 maps                     | `VALIDATION_LIMITS.collections.maxLength` = 256 | _(Zod default)_                                        |
+| Array-of-maps: each map     | Each map non-empty             | `VALIDATION_LIMITS.collections.minLength` = 1   | `each map must not be empty`                           |
+| Array-of-maps: each map     | Each map ≤ 256 entries         | `VALIDATION_LIMITS.collections.maxLength` = 256 | `each map must not exceed 256 entries`                 |
+
+Map values are validated individually and may be of different primitive types, including within a
+single map. Maps in an array-of-maps are validated independently: they may have different keys and
+different value types. Nesting is one level deep.
 
 #### dateFormat
 
@@ -204,21 +207,24 @@ certificate (`src/validation/topLevelCredentialFields.ts`).
 
 ## Homogeneity and date-typing
 
-Collections must be **homogeneous** — every value shares a single primitive type (`string`,
-`number`, `boolean`, `date`, or `uint8Array`). For an **array of maps**, homogeneity is checked
-across **all maps' values flattened together**: every value of every map must share one primitive
-type, not merely within each map individually.
+Only **primitive arrays** must be homogeneous — every value shares a single primitive type
+(`string`, `number`, `boolean`, `date`, or `uint8Array`). The values of a **map** may be of
+different primitive types, and the maps of an **array of maps** are validated independently: they
+may have different keys and different value types. Homogeneity is never checked across maps.
 
-Because homogeneity forces a collection to a single primitive type, **date-typing is
-all-or-nothing**. A value is _date-typed_ (`isDateTyped`) when it is:
+A value is _date-typed_ (`isDateTyped`) when it is:
 
 - a `Date`; or
 - a `Map` with any `Date` value; or
 - an `Array` that (recursively) contains a `Date`.
 
-A `Date` anywhere in the value therefore means the whole value is date-typed. This is why the
-`dateFormat` rule is a plain type test with no partial/mixed-date reasoning: `dateFormat` is
-permitted only when the value is date-typed, and forbidden otherwise.
+A `Date` anywhere in the value makes the whole value date-typed. `dateFormat` is permitted only
+when the value is date-typed, and forbidden otherwise. A single `dateFormat` applies to **every**
+`Date` in the element; values that are not dates are left unchanged. The caller supplies dates as
+`Date` objects — date strings are not parsed.
+
+For example, a `qualification` element holding two maps, each mixing a string and `Date` values
+under different keys, is valid, and one `dateFormat` formats all of its dates.
 
 ---
 
@@ -243,7 +249,7 @@ checks with the messages quoted above.
 | `.strict()` unknown-key rejection (`unrecognized_keys`)                                               | Native Zod                        |
 | Uint8Array byte-length bounds (device key, cert entries, element value)                               | Custom refinement                 |
 | Latin-1 (ISO/IEC 8859-1) charset (string values, map keys, documentType, identifiers, namespace keys) | Custom refinement                 |
-| Homogeneity (array, map, array-of-maps)                                                               | Custom refinement                 |
+| Homogeneity (primitive arrays only)                                                                   | Custom refinement                 |
 | Map size bounds (min/max entries)                                                                     | Custom refinement                 |
 | `dateFormat` cross-field rule                                                                         | Custom refinement (`superRefine`) |
 | `credentialValidity` cross-field rules                                                                | Custom refinement (`superRefine`) |
