@@ -168,7 +168,7 @@ describe("issuerSignedItem byte-level tests — mixed-type maps", () => {
         ["expiry_date", expiryDate],
       ]),
       new Map<string, string | Date>([
-        ["vehicle_category_code", "A1"],
+        ["category_code", "A1"],
         ["issue_date", issueDate],
         ["expiry_date", expiryDate],
       ]),
@@ -176,19 +176,20 @@ describe("issuerSignedItem byte-level tests — mixed-type maps", () => {
     ...(dateFormat === undefined ? {} : { dateFormat }),
   });
 
-  const hexOfFirstItem = async (element: DataElement) => {
+  const firstItemBytes = async (element: DataElement) => {
     const result = await buildIssuerSignedItems(
       makeNameSpaces([["org.iso.18013.5.1", [element]]]),
     );
     const items = result.issuerSignedItemBytes.get("org.iso.18013.5.1");
-    return Buffer.from(items?.[0] ?? []).toString("hex");
+    expect(items).toHaveLength(1);
+    return items?.[0];
   };
 
   it("encodes a single map mixing a string and a Date as full-date (Tag 1004)", async () => {
     // 24(<<{"digestID": 42, "random": h'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
     //       "elementIdentifier": "licence_category",
     //       "elementValue": {"category_code": "B", "issue_date": 1004("2020-03-15")}}>>)
-    const hex = await hexOfFirstItem({
+    const bytes = await firstItemBytes({
       elementIdentifier: "licence_category",
       elementValue: new Map<string, string | Date>([
         ["category_code", "B"],
@@ -197,8 +198,25 @@ describe("issuerSignedItem byte-level tests — mixed-type maps", () => {
       dateFormat: DateFormat.FullDate,
     });
 
-    expect(hex).toBe(
-      "d818587ea4686469676573744944182a6672616e646f6d50aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa71656c656d656e744964656e746966696572706c6963656e63655f63617465676f72796c656c656d656e7456616c7565a26d63617465676f72795f636f646561426a69737375655f64617465d903ec6a323032302d30332d3135",
+    // Total: 130 bytes (D8 18 58 7E + 126 inner bytes)
+    expect(bytes).toEqual(
+      hexToBytes(
+        "D818587E" +
+          "A4" +
+          "686469676573744944" +
+          "182A" +
+          "6672616E646F6D" +
+          "50AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+          "71656C656D656E744964656E746966696572" +
+          "706C6963656E63655F63617465676F7279" +
+          "6C656C656D656E7456616C7565" +
+          "A2" +
+          "6D63617465676F72795F636F6465" +
+          "6142" +
+          "6A69737375655F64617465" +
+          "D903EC" +
+          "6A323032302D30332D3135",
+      ),
     );
   });
 
@@ -207,12 +225,38 @@ describe("issuerSignedItem byte-level tests — mixed-type maps", () => {
     //       "elementIdentifier": "qualification",
     //       "elementValue": [
     //         {"category_code": "B", "issue_date": 0("2020-03-15T00:00:00Z"), "expiry_date": 0("2030-03-14T00:00:00Z")},
-    //         {"vehicle_category_code": "A1", "issue_date": 0("2020-03-15T00:00:00Z"), "expiry_date": 0("2030-03-14T00:00:00Z")}
+    //         {"category_code": "A1", "issue_date": 0("2020-03-15T00:00:00Z"), "expiry_date": 0("2030-03-14T00:00:00Z")}
     //       ]}>>)
-    const hex = await hexOfFirstItem(qualification());
+    const bytes = await firstItemBytes(qualification());
 
-    expect(hex).toBe(
-      "d818590103a4686469676573744944182a6672616e646f6d50aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa71656c656d656e744964656e7469666965726d7175616c696669636174696f6e6c656c656d656e7456616c756582a36d63617465676f72795f636f646561426a69737375655f64617465c074323032302d30332d31355430303a30303a30305a6b6578706972795f64617465c074323033302d30332d31345430303a30303a30305aa37576656869636c655f63617465676f72795f636f64656241316a69737375655f64617465c074323032302d30332d31355430303a30303a30305a6b6578706972795f64617465c074323033302d30332d31345430303a30303a30305a",
+    // Total: 255 bytes (D8 18 58 FB + 251 inner bytes)
+    expect(bytes).toEqual(
+      hexToBytes(
+        "D81858FB" +
+          "A4" +
+          "686469676573744944" +
+          "182A" +
+          "6672616E646F6D" +
+          "50AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+          "71656C656D656E744964656E746966696572" +
+          "6D7175616C696669636174696F6E" +
+          "6C656C656D656E7456616C7565" +
+          "82" +
+          "A3" +
+          "6D63617465676F72795F636F6465" +
+          "6142" +
+          "6A69737375655F64617465" +
+          "C074323032302D30332D31355430303A30303A30305A" +
+          "6B6578706972795F64617465" +
+          "C074323033302D30332D31345430303A30303A30305A" +
+          "A3" +
+          "6D63617465676F72795F636F6465" +
+          "624131" +
+          "6A69737375655F64617465" +
+          "C074323032302D30332D31355430303A30303A30305A" +
+          "6B6578706972795F64617465" +
+          "C074323033302D30332D31345430303A30303A30305A",
+      ),
     );
   });
 
@@ -221,12 +265,118 @@ describe("issuerSignedItem byte-level tests — mixed-type maps", () => {
     //       "elementIdentifier": "qualification",
     //       "elementValue": [
     //         {"category_code": "B", "issue_date": 1004("2020-03-15"), "expiry_date": 1004("2030-03-14")},
-    //         {"vehicle_category_code": "A1", "issue_date": 1004("2020-03-15"), "expiry_date": 1004("2030-03-14")}
+    //         {"category_code": "A1", "issue_date": 1004("2020-03-15"), "expiry_date": 1004("2030-03-14")}
     //       ]}>>)
-    const hex = await hexOfFirstItem(qualification(DateFormat.FullDate));
+    const bytes = await firstItemBytes(qualification(DateFormat.FullDate));
 
-    expect(hex).toBe(
-      "d81858e3a4686469676573744944182a6672616e646f6d50aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa71656c656d656e744964656e7469666965726d7175616c696669636174696f6e6c656c656d656e7456616c756582a36d63617465676f72795f636f646561426a69737375655f64617465d903ec6a323032302d30332d31356b6578706972795f64617465d903ec6a323033302d30332d3134a37576656869636c655f63617465676f72795f636f64656241316a69737375655f64617465d903ec6a323032302d30332d31356b6578706972795f64617465d903ec6a323033302d30332d3134",
+    // Total: 223 bytes (D8 18 58 DB + 219 inner bytes)
+    expect(bytes).toEqual(
+      hexToBytes(
+        "D81858DB" +
+          "A4" +
+          "686469676573744944" +
+          "182A" +
+          "6672616E646F6D" +
+          "50AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+          "71656C656D656E744964656E746966696572" +
+          "6D7175616C696669636174696F6E" +
+          "6C656C656D656E7456616C7565" +
+          "82" +
+          "A3" +
+          "6D63617465676F72795F636F6465" +
+          "6142" +
+          "6A69737375655F64617465" +
+          "D903EC6A323032302D30332D3135" +
+          "6B6578706972795F64617465" +
+          "D903EC6A323033302D30332D3134" +
+          "A3" +
+          "6D63617465676F72795F636F6465" +
+          "624131" +
+          "6A69737375655F64617465" +
+          "D903EC6A323032302D30332D3135" +
+          "6B6578706972795F64617465" +
+          "D903EC6A323033302D30332D3134",
+      ),
+    );
+  });
+
+  it("leaves non-date values untouched in a map mixing every primitive type", async () => {
+    // 24(<<{"digestID": 42, "random": h'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    //       "elementIdentifier": "mixed_primitives",
+    //       "elementValue": {"text": "B", "count": 1, "flag": true, "data": h'0102', "issue_date": 1004("2020-03-15")}}>>)
+    const bytes = await firstItemBytes({
+      elementIdentifier: "mixed_primitives",
+      elementValue: new Map<
+        string,
+        string | number | boolean | Uint8Array | Date
+      >([
+        ["text", "B"],
+        ["count", 1],
+        ["flag", true],
+        ["data", new Uint8Array([0x01, 0x02])],
+        ["issue_date", issueDate],
+      ]),
+      dateFormat: DateFormat.FullDate,
+    });
+
+    // Total: 142 bytes (D8 18 58 8A + 138 inner bytes)
+    expect(bytes).toEqual(
+      hexToBytes(
+        "D818588A" +
+          "A4" +
+          "686469676573744944" +
+          "182A" +
+          "6672616E646F6D" +
+          "50AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+          "71656C656D656E744964656E746966696572" +
+          "706D697865645F7072696D697469766573" +
+          "6C656C656D656E7456616C7565" +
+          "A5" +
+          "6474657874" +
+          "6142" +
+          "65636F756E74" +
+          "01" +
+          "64666C6167" +
+          "F5" +
+          "6464617461" +
+          "420102" +
+          "6A69737375655F64617465" +
+          "D903EC6A323032302D30332D3135",
+      ),
+    );
+  });
+
+  it("formats full-date dates using the UTC calendar day at the midnight boundary", async () => {
+    // 24(<<{"digestID": 42, "random": h'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    //       "elementIdentifier": "boundary_dates",
+    //       "elementValue": {"last_second": 1004("2020-03-15"), "midnight": 1004("2020-03-16")}}>>)
+    const bytes = await firstItemBytes({
+      elementIdentifier: "boundary_dates",
+      elementValue: new Map<string, Date>([
+        ["last_second", new Date("2020-03-15T23:59:59Z")],
+        ["midnight", new Date("2020-03-16T00:00:00Z")],
+      ]),
+      dateFormat: DateFormat.FullDate,
+    });
+
+    // Total: 136 bytes (D8 18 58 84 + 132 inner bytes)
+    expect(bytes).toEqual(
+      hexToBytes(
+        "D8185884" +
+          "A4" +
+          "686469676573744944" +
+          "182A" +
+          "6672616E646F6D" +
+          "50AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+          "71656C656D656E744964656E746966696572" +
+          "6E626F756E646172795F6461746573" +
+          "6C656C656D656E7456616C7565" +
+          "A2" +
+          "6B6C6173745F7365636F6E64" +
+          "D903EC6A323032302D30332D3135" +
+          "686D69646E69676874" +
+          "D903EC6A323032302D30332D3136",
+      ),
     );
   });
 });
