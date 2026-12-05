@@ -105,6 +105,9 @@ full set of limits and rules see
 - `DateFormat.FullDate` → **Tag 1004** (`full-date`, `YYYY-MM-DD`).
 - `DateFormat.DateTime` → **Tag 0** (`tdate`, RFC 3339 UTC date-time).
 
+A single `dateFormat` applies to every `Date` in an element, including dates inside arrays and
+maps. Values that are not dates are left unchanged.
+
 `dateFormat` defaults to `DateTime` when omitted. It may only be set when the value is date-typed;
 setting it on a non-date value is a validation error.
 

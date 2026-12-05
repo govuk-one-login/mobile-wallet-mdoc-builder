@@ -120,9 +120,8 @@ an optional `dateFormat`.
 > the code. See the maintainers section.
 
 **Collections** (`src/validation/dataElementValue.ts`). Arrays, maps, and arrays-of-maps must be
-non-empty and bounded. Primitive arrays must also be **homogeneous**; map values and the maps of an
-array-of-maps may mix primitive types (see
-[Homogeneity and date-typing](#homogeneity-and-date-typing)):
+non-empty and bounded. See [Homogeneity and date-typing](#homogeneity-and-date-typing) for which
+collections must be homogeneous:
 
 | Constraint                  | Rule                           | Limit                                           | Error message                                          |
 | --------------------------- | ------------------------------ | ----------------------------------------------- | ------------------------------------------------------ |
@@ -137,9 +136,20 @@ array-of-maps may mix primitive types (see
 | Array-of-maps: each map     | Each map non-empty             | `VALIDATION_LIMITS.collections.minLength` = 1   | `each map must not be empty`                           |
 | Array-of-maps: each map     | Each map ≤ 256 entries         | `VALIDATION_LIMITS.collections.maxLength` = 256 | `each map must not exceed 256 entries`                 |
 
-Map values are validated individually and may be of different primitive types, including within a
-single map. Maps in an array-of-maps are validated independently: they may have different keys and
-different value types. Nesting is one level deep.
+**How failures inside collections are reported.** The messages are those listed in the tables above;
+this table shows where they appear. `field` is relative to the element (the full path is
+`nameSpaces.<ns>[<n>].elementValue…`):
+
+| Failure                                                                                     | `field`                                          | Message                           |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------- |
+| Invalid string, number or `Uint8Array` value in a map                                       | `elementValue.<key>`                             | as in the primitive scalars table |
+| The same, in a map inside an array of maps                                                  | `elementValue[<i>].<key>`                        | as above                          |
+| Non-Latin-1 map key                                                                         | `elementValue.<key>` / `elementValue[<i>].<key>` | as in the collections table       |
+| Empty map inside an array of maps                                                           | `elementValue` (no map index)                    | `each map must not be empty`      |
+| Invalid `Date` or `NaN` inside a map, nested array or map, array mixing maps and primitives | `elementValue` (no key or index)                 | `Invalid input`                   |
+
+An invalid `Date` or `NaN` also gives `Invalid input` at `elementValue` when it is the whole element
+value, so this is not specific to collections.
 
 #### dateFormat
 
@@ -211,6 +221,7 @@ Only **primitive arrays** must be homogeneous — every value shares a single pr
 (`string`, `number`, `boolean`, `date`, or `uint8Array`). The values of a **map** may be of
 different primitive types, and the maps of an **array of maps** are validated independently: they
 may have different keys and different value types. Homogeneity is never checked across maps.
+Nesting is one level deep: arrays and maps hold primitives, not other arrays or maps.
 
 A value is _date-typed_ (`isDateTyped`) when it is:
 
