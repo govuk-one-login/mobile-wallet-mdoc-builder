@@ -479,6 +479,35 @@ describe("nameSpacesSchema — collects multiple violations", () => {
     ]);
   });
 
+  it("reports a cross-field dateFormat violation alongside a violation in another namespace", () => {
+    expect(
+      errorsFor(
+        nameSpaces([
+          ["ns1", [element({ elementIdentifier: "" })]],
+          [
+            "ns2",
+            [
+              element({
+                elementValue: "Smith",
+                dateFormat: DateFormat.DateTime,
+              }),
+            ],
+          ],
+        ]),
+      ),
+    ).toEqual([
+      {
+        field: "ns1[0].elementIdentifier",
+        message: "Too small: expected string to have >=1 characters",
+      },
+      {
+        field: "ns2[0].dateFormat",
+        message:
+          "dateFormat must not be provided when elementValue is not date-typed",
+      },
+    ]);
+  });
+
   it("reports violations from several namespaces under their own namespace keys", () => {
     expect(
       errorsFor(

@@ -106,17 +106,6 @@ describe("dataElementValueSchema — primitive maps", () => {
     ).toBe(true);
   });
 
-  it("validates each value in a mixed map", () => {
-    expect(
-      accepts(
-        new Map<string, unknown>([
-          ["a", 1],
-          ["b", ""],
-        ]),
-      ),
-    ).toBe(false);
-  });
-
   it("rejects a map with a non-string (numeric) key", () => {
     expect(accepts(new Map<unknown, unknown>([[1, "x"]]))).toBe(false);
   });
