@@ -145,3 +145,46 @@ describe("mdocBuilderInputSchema — deterministic clock", () => {
     expect(validate(input)).toEqual([]);
   });
 });
+
+describe("mdocBuilderInputSchema — mixed-type map values (qualification example)", () => {
+  const issueDate = new Date("2020-03-15T00:00:00Z");
+  const expiryDate = new Date("2030-03-14T00:00:00Z");
+
+  it("accepts family_name, a qualification of mixed maps with different keys, and a homogeneous cars list", () => {
+    const input = validInput();
+    input.nameSpaces = new Map([
+      [
+        "org.iso.18013.5.1",
+        [
+          { elementIdentifier: "family_name", elementValue: "Doe" },
+          {
+            elementIdentifier: "qualification",
+            elementValue: [
+              new Map<string, string | Date>([
+                ["category_code", "B"],
+                ["issue_date", issueDate],
+                ["expiry_date", expiryDate],
+              ]),
+              new Map<string, string | Date>([
+                ["vehicle_category_code", "A1"],
+                ["issue_date", issueDate],
+                ["expiry_date", expiryDate],
+              ]),
+            ],
+            dateFormat: DateFormat.FullDate,
+          },
+          {
+            elementIdentifier: "cars",
+            elementValue: ["kia", "bmw", "tesla"],
+          },
+        ],
+      ],
+    ]);
+
+    const result = mdocBuilderInputSchema(now).safeParse(input);
+
+    expect(
+      result.success ? [] : mapZodErrorToValidationErrors(result.error),
+    ).toEqual([]);
+  });
+});
