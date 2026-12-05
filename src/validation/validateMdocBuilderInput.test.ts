@@ -147,33 +147,16 @@ describe("mdocBuilderInputSchema — deterministic clock", () => {
 });
 
 describe("mdocBuilderInputSchema — mixed-type map values (qualification example)", () => {
-  const namespace = "org.iso.18013.5.1";
+  const issueDate = new Date("2020-03-15T00:00:00Z");
+  const expiryDate = new Date("2030-03-14T00:00:00Z");
 
-  const validate = (input: MdocBuilderInput) => {
-    const result = mdocBuilderInputSchema(now).safeParse(input);
-    return result.success ? [] : mapZodErrorToValidationErrors(result.error);
-  };
-
-  const qualificationInput = (
-    overrides: {
-      cars?: (string | number)[];
-      familyNameFormat?: DateFormat;
-    } = {},
-  ): MdocBuilderInput => {
-    const issueDate = new Date("2020-03-15T00:00:00Z");
-    const expiryDate = new Date("2030-03-14T00:00:00Z");
+  it("accepts family_name, a qualification of mixed maps with different keys, and a homogeneous cars list", () => {
     const input = validInput();
     input.nameSpaces = new Map([
       [
-        namespace,
+        "org.iso.18013.5.1",
         [
-          {
-            elementIdentifier: "family_name",
-            elementValue: "Doe",
-            ...(overrides.familyNameFormat === undefined
-              ? {}
-              : { dateFormat: overrides.familyNameFormat }),
-          },
+          { elementIdentifier: "family_name", elementValue: "Doe" },
           {
             elementIdentifier: "qualification",
             elementValue: [
@@ -192,36 +175,16 @@ describe("mdocBuilderInputSchema — mixed-type map values (qualification exampl
           },
           {
             elementIdentifier: "cars",
-            elementValue: overrides.cars ?? ["kia", "bmw", "tesla"],
+            elementValue: ["kia", "bmw", "tesla"],
           },
         ],
       ],
     ]);
-    return input;
-  };
 
-  it("accepts family_name, a qualification of mixed maps with different keys, and a homogeneous cars list", () => {
-    expect(validate(qualificationInput())).toEqual([]);
-  });
+    const result = mdocBuilderInputSchema(now).safeParse(input);
 
-  it("rejects a mixed-type cars list at the element's elementValue path", () => {
-    expect(validate(qualificationInput({ cars: ["kia", 1] }))).toEqual([
-      {
-        field: `nameSpaces.${namespace}[2].elementValue`,
-        message: "all values must be the same primitive type",
-      },
-    ]);
-  });
-
-  it("rejects a dateFormat on a non-date-typed element at the dateFormat path", () => {
     expect(
-      validate(qualificationInput({ familyNameFormat: DateFormat.FullDate })),
-    ).toEqual([
-      {
-        field: `nameSpaces.${namespace}[0].dateFormat`,
-        message:
-          "dateFormat must not be provided when elementValue is not date-typed",
-      },
-    ]);
+      result.success ? [] : mapZodErrorToValidationErrors(result.error),
+    ).toEqual([]);
   });
 });

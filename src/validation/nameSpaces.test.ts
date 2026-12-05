@@ -448,18 +448,89 @@ describe("nameSpacesSchema — dateFormat cross-field rule", () => {
 });
 
 describe("nameSpacesSchema — collects multiple violations", () => {
-  it("reports every violation across namespaces without early return", () => {
-    const value = nameSpaces([
-      ["ns1", [element({ elementIdentifier: "" })]],
-      [
-        "ns2",
-        [element({ elementValue: "Smith", dateFormat: DateFormat.DateTime })],
-      ],
-    ]);
-
+  const errorsFor = (value: unknown) => {
     const result = nameSpacesSchema.safeParse(value);
-    if (result.success) throw new Error("expected failure");
+    return result.success ? [] : mapZodErrorToValidationErrors(result.error);
+  };
 
-    expect(result.error.issues.length).toBeGreaterThanOrEqual(2);
+  it("reports violations from several elements in one namespace with their own indexes", () => {
+    expect(
+      errorsFor(
+        nameSpaces([
+          [
+            "ns",
+            [
+              element({ elementValue: new Map([["category_code", ""]]) }),
+              element({ elementValue: [1, "kia"] }),
+              element({ elementValue: "Doe" }),
+            ],
+          ],
+        ]),
+      ),
+    ).toEqual([
+      {
+        field: "ns[0].elementValue.category_code",
+        message: "Too small: expected string to have >=1 characters",
+      },
+      {
+        field: "ns[1].elementValue",
+        message: "all values must be the same primitive type",
+      },
+    ]);
+  });
+
+  it("reports violations from several namespaces under their own namespace keys", () => {
+    expect(
+      errorsFor(
+        nameSpaces([
+          [
+            "first.namespace",
+            [element({ elementValue: new Map([["category_code", ""]]) })],
+          ],
+          ["second.namespace", [element({ elementValue: [new Map()] })]],
+        ]),
+      ),
+    ).toEqual([
+      {
+        field: "first.namespace[0].elementValue.category_code",
+        message: "Too small: expected string to have >=1 characters",
+      },
+      {
+        field: "second.namespace[0].elementValue",
+        message: "each map must not be empty",
+      },
+    ]);
+  });
+});
+
+describe("nameSpacesSchema — error reporting for map element values", () => {
+  const errorsFor = (elementValue: unknown) => {
+    const result = nameSpacesSchema.safeParse(
+      new Map([["ns", [{ elementIdentifier: "x", elementValue }]]]),
+    );
+    return result.success ? [] : mapZodErrorToValidationErrors(result.error);
+  };
+
+  it("reports the empty map at the element's elementValue, not at the map's index", () => {
+    expect(errorsFor([new Map([["category_code", "B"]]), new Map()])).toEqual([
+      { field: "ns[0].elementValue", message: "each map must not be empty" },
+    ]);
+  });
+
+  it("reports a generic Invalid input at elementValue for an invalid Date inside a map", () => {
+    expect(
+      errorsFor(
+        new Map<string, string | Date>([
+          ["category_code", "B"],
+          ["issue_date", new Date("not a date")],
+        ]),
+      ),
+    ).toEqual([{ field: "ns[0].elementValue", message: "Invalid input" }]);
+  });
+
+  it("reports a generic Invalid input at elementValue for a nested array", () => {
+    expect(errorsFor([[1]])).toEqual([
+      { field: "ns[0].elementValue", message: "Invalid input" },
+    ]);
   });
 });

@@ -1,11 +1,17 @@
 import { describe, it, expect } from "vitest";
 import { dataElementValueSchema } from "./dataElementValue.js";
+import { mapZodErrorToValidationErrors } from "./errors.js";
 import { VALIDATION_LIMITS } from "./constants.js";
 
 const { maxLength } = VALIDATION_LIMITS.collections;
 
 const accepts = (value: unknown) =>
   dataElementValueSchema.safeParse(value).success;
+
+const errorsFor = (value: unknown) => {
+  const result = dataElementValueSchema.safeParse(value);
+  return result.success ? [] : mapZodErrorToValidationErrors(result.error);
+};
 
 describe("dataElementValueSchema — single primitives", () => {
   it("accepts a string", () => {
@@ -214,5 +220,60 @@ describe("dataElementValueSchema — arrays of maps", () => {
       (_, i) => [`k${i.toString()}`, i] as [string, number],
     );
     expect(accepts([new Map(entries)])).toBe(false);
+  });
+});
+
+describe("dataElementValueSchema — error reporting for map values", () => {
+  const tooSmallString = "Too small: expected string to have >=1 characters";
+
+  it("reports an invalid value at its own key within a mixed map", () => {
+    expect(
+      errorsFor(
+        new Map<string, string>([
+          ["category_code", "B"],
+          ["issue_type", ""],
+        ]),
+      ),
+    ).toEqual([{ field: "issue_type", message: tooSmallString }]);
+  });
+
+  it("reports an invalid value with the index of its map within an array of maps", () => {
+    expect(
+      errorsFor([
+        new Map<string, string | Date>([
+          ["category_code", "B"],
+          ["issue_date", new Date("2020-03-15T00:00:00Z")],
+        ]),
+        new Map<string, string | Date>([
+          ["issue_date", new Date("2020-03-15T00:00:00Z")],
+          ["category_code", ""],
+        ]),
+      ]),
+    ).toEqual([{ field: "[1].category_code", message: tooSmallString }]);
+  });
+
+  it("reports each invalid value in a map separately", () => {
+    expect(
+      errorsFor(
+        new Map<string, string>([
+          ["category_code", ""],
+          ["issue_type", ""],
+        ]),
+      ),
+    ).toEqual([
+      { field: "category_code", message: tooSmallString },
+      { field: "issue_type", message: tooSmallString },
+    ]);
+  });
+
+  it("reports a non-Latin-1 key as a path segment under the index of its map", () => {
+    expect(
+      errorsFor([new Map([["category_code", "B"]]), new Map([["名前", "x"]])]),
+    ).toEqual([
+      {
+        field: "[1].名前",
+        message: "must contain only Latin1 (ISO/IEC 8859-1) characters",
+      },
+    ]);
   });
 });
