@@ -25,7 +25,7 @@ const namespaceKeySchema = z
   .string()
   .min(namespaceKey.minLength)
   .max(namespaceKey.maxLength)
-  .refine(isLatin1, { message: LATIN1_MESSAGE });
+  .refine(isLatin1, { error: LATIN1_MESSAGE });
 
 const dataElementSchema = z
   .object({
@@ -33,7 +33,7 @@ const dataElementSchema = z
       .string()
       .min(elementIdentifier.minLength)
       .max(elementIdentifier.maxLength)
-      .refine(isLatin1, { message: LATIN1_MESSAGE }),
+      .refine(isLatin1, { error: LATIN1_MESSAGE }),
     elementValue: dataElementValueSchema,
     dateFormat: z.enum(DateFormat).optional(),
   })
@@ -57,5 +57,5 @@ export const nameSpacesSchema = z
     z.array(dataElementSchema).min(minDataElements).max(maxDataElements),
   )
   .refine((nameSpaces) => nameSpaces.size >= 1, {
-    message: "must not be empty",
+    error: "must not be empty",
   });

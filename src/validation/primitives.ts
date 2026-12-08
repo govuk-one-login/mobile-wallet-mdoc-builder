@@ -8,7 +8,7 @@ export const stringValueSchema = z
   .string()
   .min(string.minLength)
   .max(string.maxLength)
-  .refine(isLatin1, { message: LATIN1_MESSAGE });
+  .refine(isLatin1, { error: LATIN1_MESSAGE });
 
 export const numberValueSchema = z.number().min(number.min).max(number.max);
 
@@ -19,8 +19,8 @@ export const dateValueSchema = z.date();
 export const uint8ArrayValueSchema = z
   .instanceof(Uint8Array)
   .refine((value) => value.length >= uint8Array.minByteLength, {
-    message: "must not be empty",
+    error: "must not be empty",
   })
   .refine((value) => value.length <= uint8Array.maxByteLength, {
-    message: `must not exceed ${uint8Array.maxByteLength.toString()} bytes`,
+    error: `must not exceed ${uint8Array.maxByteLength.toString()} bytes`,
   });
