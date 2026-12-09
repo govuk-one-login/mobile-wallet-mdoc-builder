@@ -1,4 +1,4 @@
-import { Tag, encode as cborEncode } from "cbor2";
+import { Tag, decode as cborDecode, encode as cborEncode } from "cbor2";
 import { MdocBuilderError } from "../types/mdocBuilderError.js";
 
 export class TaggedValue {
@@ -39,6 +39,22 @@ export function fullDate(date: string): TaggedValue {
 
 export function embeddedCbor(bytes: Uint8Array): TaggedValue {
   return new TaggedValue(CBOR_TAG.EMBEDDED_CBOR, bytes);
+}
+
+export function parseEmbeddedCbor(tag24Bytes: Uint8Array): TaggedValue {
+  const error = new MdocBuilderError(
+    "parseEmbeddedCbor requires CBOR-encoded Tag 24 bytes",
+  );
+  let decoded: unknown;
+  try {
+    decoded = cborDecode(tag24Bytes);
+  } catch {
+    throw error;
+  }
+  if (!(decoded instanceof Tag) || decoded.tag !== CBOR_TAG.EMBEDDED_CBOR) {
+    throw error;
+  }
+  return embeddedCbor(decoded.contents as Uint8Array);
 }
 
 export function encode(value: unknown): Uint8Array {

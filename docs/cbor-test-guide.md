@@ -154,6 +154,17 @@ embeddedCbor(new Uint8Array([0xa1, 0x01, 0x02]));
 // produces TaggedValue { tagNumber: 24, contents: Uint8Array }
 ```
 
+### `parseEmbeddedCbor(tag24Bytes: Uint8Array)` — Tag 24 passthrough
+
+Turns bytes that are already a Tag 24 data item back into a `TaggedValue`, so they can be embedded in a
+larger structure without being wrapped a second time. Throws `MdocBuilderError` if the bytes are not Tag 24
+over a byte string.
+
+```typescript
+parseEmbeddedCbor(new Uint8Array([0xd8, 0x18, 0x43, 0xa1, 0x01, 0x02]));
+// produces TaggedValue { tagNumber: 24, contents: Uint8Array([0xa1, 0x01, 0x02]) }
+```
+
 Encoded bytes: `0xd8 0x18 0x43` + raw bytes.
 
 ---

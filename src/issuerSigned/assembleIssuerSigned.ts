@@ -1,4 +1,4 @@
-import { embeddedCbor, encode } from "../cbor";
+import { parseEmbeddedCbor, encode } from "../cbor";
 import type { IssuerAuth } from "../issuerAuth";
 
 // Assemble the final IssuerSigned structure and CBOR-encode it — ISO 18013-5 §9.1.2.
@@ -10,7 +10,7 @@ export function assembleIssuerSigned(
   for (const [namespace, items] of nameSpaces) {
     nameSpacesMap.set(
       namespace,
-      items.map((itemBytes) => embeddedCbor(itemBytes)),
+      items.map((tag24Bytes) => parseEmbeddedCbor(tag24Bytes)),
     );
   }
 
