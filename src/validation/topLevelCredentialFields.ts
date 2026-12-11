@@ -9,10 +9,10 @@ function byteLengthSchema(minByteLength: number, maxByteLength: number) {
   return z
     .instanceof(Uint8Array)
     .refine((value) => value.length >= minByteLength, {
-      message: "must not be empty",
+      error: "must not be empty",
     })
     .refine((value) => value.length <= maxByteLength, {
-      message: `must not exceed ${maxByteLength.toString()} bytes`,
+      error: `must not exceed ${maxByteLength.toString()} bytes`,
     });
 }
 
@@ -20,7 +20,7 @@ export const documentTypeSchema = z
   .string()
   .min(documentType.minLength)
   .max(documentType.maxLength)
-  .refine(isLatin1, { message: LATIN1_MESSAGE });
+  .refine(isLatin1, { error: LATIN1_MESSAGE });
 
 export const deviceKeySchema = byteLengthSchema(
   deviceKey.minByteLength,

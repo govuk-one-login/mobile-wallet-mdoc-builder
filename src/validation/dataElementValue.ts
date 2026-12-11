@@ -11,9 +11,7 @@ import {
 
 const { minLength, maxLength } = VALIDATION_LIMITS.collections;
 
-const latin1KeySchema = z
-  .string()
-  .refine(isLatin1, { message: LATIN1_MESSAGE });
+const latin1KeySchema = z.string().refine(isLatin1, { error: LATIN1_MESSAGE });
 
 const primitiveValueSchema = z.union([
   stringValueSchema,
@@ -49,16 +47,16 @@ const primitiveArraySchema = z
   .array(primitiveValueSchema)
   .min(minLength)
   .max(maxLength)
-  .refine(isHomogeneous, { message: HOMOGENEITY_MESSAGE });
+  .refine(isHomogeneous, { error: HOMOGENEITY_MESSAGE });
 
 const primitiveMapSchema = z
   .map(latin1KeySchema, primitiveValueSchema)
-  .refine((map) => map.size >= minLength, { message: "must not be empty" })
+  .refine((map) => map.size >= minLength, { error: "must not be empty" })
   .refine((map) => map.size <= maxLength, {
-    message: `must not exceed ${maxLength.toString()} entries`,
+    error: `must not exceed ${maxLength.toString()} entries`,
   })
   .refine((map) => isHomogeneous(map.values()), {
-    message: HOMOGENEITY_MESSAGE,
+    error: HOMOGENEITY_MESSAGE,
   });
 
 const primitiveMapArraySchema = z
@@ -66,13 +64,13 @@ const primitiveMapArraySchema = z
   .min(minLength)
   .max(maxLength)
   .refine((maps) => maps.every((map) => map.size >= minLength), {
-    message: "each map must not be empty",
+    error: "each map must not be empty",
   })
   .refine((maps) => maps.every((map) => map.size <= maxLength), {
-    message: `each map must not exceed ${maxLength.toString()} entries`,
+    error: `each map must not exceed ${maxLength.toString()} entries`,
   })
   .refine((maps) => isHomogeneous(maps.flatMap((map) => [...map.values()])), {
-    message: HOMOGENEITY_MESSAGE,
+    error: HOMOGENEITY_MESSAGE,
   });
 
 export const dataElementValueSchema = z.union([
