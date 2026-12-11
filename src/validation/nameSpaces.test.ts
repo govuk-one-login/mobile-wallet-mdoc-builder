@@ -318,20 +318,39 @@ describe("nameSpacesSchema — dateFormat cross-field rule", () => {
       ).toBe(false);
     });
 
-    // A mixed date/non-date map holds a Date, so it is date-typed and the
-    // dateFormat rule stays silent — the failure is homogeneity only.
-    it("reports homogeneity, not dateFormat, for a mixed map", () => {
+    it("accepts a mixed map holding a Date with a dateFormat", () => {
+      expect(
+        accepts(
+          nameSpaces([
+            [
+              "ns",
+              [
+                element({
+                  elementValue: new Map<string, Date | number>([
+                    ["issued", new Date("2020-01-01")],
+                    ["count", 1],
+                  ]),
+                  dateFormat: DateFormat.FullDate,
+                }),
+              ],
+            ],
+          ]),
+        ),
+      ).toBe(true);
+    });
+
+    it("rejects a mixed map with no Date and a dateFormat", () => {
       const result = nameSpacesSchema.safeParse(
         nameSpaces([
           [
             "ns",
             [
               element({
-                elementValue: new Map<string, Date | number>([
-                  ["issued", new Date("2020-01-01")],
+                elementValue: new Map<string, string | number>([
+                  ["name", "Smith"],
                   ["count", 1],
                 ]),
-                dateFormat: DateFormat.FullDate,
+                dateFormat: DateFormat.DateTime,
               }),
             ],
           ],
@@ -339,11 +358,12 @@ describe("nameSpacesSchema — dateFormat cross-field rule", () => {
       );
       if (result.success) throw new Error("expected failure");
 
-      const messages = result.error.issues.map((issue) => issue.message);
-      expect(messages).toContain("all values must be the same primitive type");
-      expect(messages).not.toContain(
-        "dateFormat must not be provided when elementValue is not date-typed",
-      );
+      const errors = mapZodErrorToValidationErrors(result.error);
+      expect(errors).toContainEqual({
+        field: "ns[0].dateFormat",
+        message:
+          "dateFormat must not be provided when elementValue is not date-typed",
+      });
     });
   });
 
@@ -383,6 +403,30 @@ describe("nameSpacesSchema — dateFormat cross-field rule", () => {
       ).toBe(true);
     });
 
+    it("accepts an array of mixed Maps where any Map holds a Date, with a dateFormat", () => {
+      expect(
+        accepts(
+          nameSpaces([
+            [
+              "ns",
+              [
+                element({
+                  elementValue: [
+                    new Map<string, string | Date>([
+                      ["category_code", "B"],
+                      ["issue_date", new Date("2020-03-15")],
+                    ]),
+                    new Map<string, string>([["category_code", "A1"]]),
+                  ],
+                  dateFormat: DateFormat.FullDate,
+                }),
+              ],
+            ],
+          ]),
+        ),
+      ).toBe(true);
+    });
+
     it("rejects an array of Maps of non-Date values with a dateFormat", () => {
       expect(
         accepts(
@@ -404,18 +448,118 @@ describe("nameSpacesSchema — dateFormat cross-field rule", () => {
 });
 
 describe("nameSpacesSchema — collects multiple violations", () => {
-  it("reports every violation across namespaces without early return", () => {
-    const value = nameSpaces([
-      ["ns1", [element({ elementIdentifier: "" })]],
-      [
-        "ns2",
-        [element({ elementValue: "Smith", dateFormat: DateFormat.DateTime })],
-      ],
-    ]);
-
+  const errorsFor = (value: unknown) => {
     const result = nameSpacesSchema.safeParse(value);
-    if (result.success) throw new Error("expected failure");
+    return result.success ? [] : mapZodErrorToValidationErrors(result.error);
+  };
 
-    expect(result.error.issues.length).toBeGreaterThanOrEqual(2);
+  it("reports violations from several elements in one namespace with their own indexes", () => {
+    expect(
+      errorsFor(
+        nameSpaces([
+          [
+            "ns",
+            [
+              element({ elementValue: new Map([["category_code", ""]]) }),
+              element({ elementValue: [1, "kia"] }),
+              element({ elementValue: "Doe" }),
+            ],
+          ],
+        ]),
+      ),
+    ).toEqual([
+      {
+        field: "ns[0].elementValue.category_code",
+        message: "Too small: expected string to have >=1 characters",
+      },
+      {
+        field: "ns[1].elementValue",
+        message: "all values must be the same primitive type",
+      },
+    ]);
+  });
+
+  it("reports a cross-field dateFormat violation alongside a violation in another namespace", () => {
+    expect(
+      errorsFor(
+        nameSpaces([
+          ["ns1", [element({ elementIdentifier: "" })]],
+          [
+            "ns2",
+            [
+              element({
+                elementValue: "Smith",
+                dateFormat: DateFormat.DateTime,
+              }),
+            ],
+          ],
+        ]),
+      ),
+    ).toEqual([
+      {
+        field: "ns1[0].elementIdentifier",
+        message: "Too small: expected string to have >=1 characters",
+      },
+      {
+        field: "ns2[0].dateFormat",
+        message:
+          "dateFormat must not be provided when elementValue is not date-typed",
+      },
+    ]);
+  });
+
+  it("reports violations from several namespaces under their own namespace keys", () => {
+    expect(
+      errorsFor(
+        nameSpaces([
+          [
+            "first.namespace",
+            [element({ elementValue: new Map([["category_code", ""]]) })],
+          ],
+          ["second.namespace", [element({ elementValue: [new Map()] })]],
+        ]),
+      ),
+    ).toEqual([
+      {
+        field: "first.namespace[0].elementValue.category_code",
+        message: "Too small: expected string to have >=1 characters",
+      },
+      {
+        field: "second.namespace[0].elementValue",
+        message: "each map must not be empty",
+      },
+    ]);
+  });
+});
+
+describe("nameSpacesSchema — error reporting for map element values", () => {
+  const errorsFor = (elementValue: unknown) => {
+    const result = nameSpacesSchema.safeParse(
+      new Map([["ns", [{ elementIdentifier: "x", elementValue }]]]),
+    );
+    return result.success ? [] : mapZodErrorToValidationErrors(result.error);
+  };
+
+  it("reports the empty map at the element's elementValue, not at the map's index", () => {
+    expect(errorsFor([new Map([["category_code", "B"]]), new Map()])).toEqual([
+      { field: "ns[0].elementValue", message: "each map must not be empty" },
+    ]);
+  });
+
+  it("reports a generic Invalid input at elementValue for an invalid Date inside a map", () => {
+    expect(
+      errorsFor(
+        new Map<string, string | Date>([
+          ["category_code", "B"],
+          ["issue_date", new Date("not a date")],
+        ]),
+      ),
+    ).toEqual([{ field: "ns[0].elementValue", message: "Invalid input" }]);
+  });
+
+  it("reports a generic Invalid input at elementValue for a nested array", () => {
+    expect(errorsFor([[1]])).toEqual([
+      { field: "ns[0].elementValue", message: "Invalid input" },
+    ]);
   });
 });

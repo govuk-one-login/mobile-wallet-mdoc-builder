@@ -91,9 +91,11 @@ Each `DataElement` has an `elementIdentifier`, an `elementValue`, and an optiona
 - a **`Map<string, primitive>`**; or
 - an **array of such maps**.
 
-Collections must be **homogeneous** — every value shares one primitive type — and are bounded in size.
-Nesting is one level deep: arrays and maps hold primitives, not other arrays or maps. All strings must
-be Latin-1 (ISO/IEC 8859-1). For the full set of limits and rules see
+Collections are bounded in size. **Primitive arrays** must be homogeneous — every value shares one
+primitive type — while the values of a **map**, and the maps of an array of maps, may mix primitive
+types (for example a string and `Date`s in the same map). Nesting is one level deep: arrays and maps
+hold primitives, not other arrays or maps. All strings must be Latin-1 (ISO/IEC 8859-1). For the
+full set of limits and rules see
 [`docs/validation-rules.md`](docs/validation-rules.md).
 
 ## Tagging of dates
@@ -102,6 +104,9 @@ be Latin-1 (ISO/IEC 8859-1). For the full set of limits and rules see
 
 - `DateFormat.FullDate` → **Tag 1004** (`full-date`, `YYYY-MM-DD`).
 - `DateFormat.DateTime` → **Tag 0** (`tdate`, RFC 3339 UTC date-time).
+
+A single `dateFormat` applies to every `Date` in an element, including dates inside arrays and
+maps. Values that are not dates are left unchanged.
 
 `dateFormat` defaults to `DateTime` when omitted. It may only be set when the value is date-typed;
 setting it on a non-date value is a validation error.
