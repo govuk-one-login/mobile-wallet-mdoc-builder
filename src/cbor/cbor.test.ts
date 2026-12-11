@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { tdate, fullDate, embeddedCbor, encode, TaggedValue } from "./cbor.js";
+import {
+  tdate,
+  fullDate,
+  embeddedCbor,
+  parseEmbeddedCbor,
+  encode,
+  TaggedValue,
+} from "./cbor.js";
 
 describe("TaggedValue", () => {
   it("is constructed with a tag number and contents", () => {
@@ -112,6 +119,43 @@ describe("embeddedCbor", () => {
     ]);
 
     expect(encoded).toEqual(expected);
+  });
+});
+
+describe("parseEmbeddedCbor", () => {
+  it("returns a Tag 24 TaggedValue holding the inner bytes", () => {
+    const result = parseEmbeddedCbor(
+      new Uint8Array([0xd8, 0x18, 0x43, 0xa1, 0x01, 0x02]),
+    );
+
+    expect(result.tagNumber).toBe(24);
+    expect(result.contents).toEqual(new Uint8Array([0xa1, 0x01, 0x02]));
+  });
+
+  it("round-trips already-encoded Tag 24 bytes without adding a wrapper", () => {
+    const tag24Bytes = encode(embeddedCbor(new Uint8Array([0xa1, 0x01, 0x02])));
+
+    expect(encode(parseEmbeddedCbor(tag24Bytes))).toEqual(tag24Bytes);
+  });
+
+  it("throws MdocBuilderError when the bytes are not a tag", () => {
+    expect(() => parseEmbeddedCbor(new Uint8Array([0x01]))).toThrow(
+      "parseEmbeddedCbor requires CBOR-encoded Tag 24 bytes",
+    );
+  });
+
+  it("throws MdocBuilderError when the tag is not 24", () => {
+    const tag0Bytes = encode(tdate(new Date("2024-01-15T12:00:00Z")));
+
+    expect(() => parseEmbeddedCbor(tag0Bytes)).toThrow(
+      "parseEmbeddedCbor requires CBOR-encoded Tag 24 bytes",
+    );
+  });
+
+  it("throws MdocBuilderError when Tag 24 does not wrap a byte string", () => {
+    expect(() => parseEmbeddedCbor(new Uint8Array([0xd8, 0x18, 0x01]))).toThrow(
+      "parseEmbeddedCbor requires CBOR-encoded Tag 24 bytes",
+    );
   });
 });
 
@@ -453,7 +497,14 @@ describe("module boundary", () => {
     const exportedKeys = Object.keys(cborModule).sort();
 
     expect(exportedKeys).toEqual(
-      ["TaggedValue", "embeddedCbor", "encode", "fullDate", "tdate"].sort(),
+      [
+        "TaggedValue",
+        "embeddedCbor",
+        "encode",
+        "fullDate",
+        "parseEmbeddedCbor",
+        "tdate",
+      ].sort(),
     );
   });
 

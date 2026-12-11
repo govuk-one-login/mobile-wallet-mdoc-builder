@@ -25,7 +25,7 @@ flowchart TD
 
     result([Mdoc · asBase64Url / asHex / asBytes])
 
-    cbor[["CBOR abstraction layer (src/cbor)<br/>encode · tdate (Tag 0) · fullDate (Tag 1004) · embeddedCbor (Tag 24)"]]
+    cbor[["CBOR abstraction layer (src/cbor)<br/>encode · tdate (Tag 0) · fullDate (Tag 1004) · embeddedCbor · parseEmbeddedCbor (Tag 24)"]]
 
     input --> validate
     validate --> deviceKey

@@ -7,9 +7,8 @@ import { DateFormat } from "../types/index.js";
 const { namespaceKey, elementIdentifier, minDataElements, maxDataElements } =
   VALIDATION_LIMITS.nameSpaces;
 
-// A value is date-typed if it holds a Date. Homogeneity guarantees collections
-// are a single primitive type, so a Date anywhere means the whole value is
-// date-typed.
+// A value is date-typed if it holds a Date anywhere: a Date itself, a map with
+// a Date value, or an array containing one.
 function isDateTyped(value: unknown): boolean {
   if (value instanceof Date) return true;
   if (value instanceof Map) {

@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssuerAuth } from "../issuerAuth";
 
 const mockEncode = vi.fn<(value: unknown) => Uint8Array>();
-const mockEmbeddedCbor = vi.fn<(bytes: Uint8Array) => unknown>();
+const mockParseEmbeddedCbor = vi.fn<(bytes: Uint8Array) => unknown>();
 
 vi.mock("../cbor/index.js", () => ({
   encode: (value: unknown) => mockEncode(value),
-  embeddedCbor: (bytes: Uint8Array) => mockEmbeddedCbor(bytes),
+  parseEmbeddedCbor: (bytes: Uint8Array) => mockParseEmbeddedCbor(bytes),
 }));
 
 const { assembleIssuerSigned } = await import("./assembleIssuerSigned.js");
@@ -28,8 +28,8 @@ describe("assembleIssuerSigned", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockEncode.mockReturnValue(new Uint8Array([0xca, 0xfe]));
-    mockEmbeddedCbor.mockImplementation((bytes: Uint8Array) => ({
-      type: "embedded-cbor",
+    mockParseEmbeddedCbor.mockImplementation((bytes: Uint8Array) => ({
+      type: "parsed-tag24",
       bytes,
     }));
   });
@@ -82,7 +82,7 @@ describe("assembleIssuerSigned", () => {
   });
 
   describe("nameSpaces", () => {
-    it("wraps every inner item byte array with embeddedCbor", () => {
+    it("parses every Tag 24 item byte array without re-wrapping it", () => {
       const itemA = new Uint8Array([0x01]);
       const itemB = new Uint8Array([0x02]);
       const itemC = new Uint8Array([0x03]);
@@ -93,10 +93,10 @@ describe("assembleIssuerSigned", () => {
 
       assembleIssuerSigned(nameSpaces, makeIssuerAuth());
 
-      expect(mockEmbeddedCbor).toHaveBeenCalledTimes(3);
-      expect(mockEmbeddedCbor).toHaveBeenCalledWith(itemA);
-      expect(mockEmbeddedCbor).toHaveBeenCalledWith(itemB);
-      expect(mockEmbeddedCbor).toHaveBeenCalledWith(itemC);
+      expect(mockParseEmbeddedCbor).toHaveBeenCalledTimes(3);
+      expect(mockParseEmbeddedCbor).toHaveBeenCalledWith(itemA);
+      expect(mockParseEmbeddedCbor).toHaveBeenCalledWith(itemB);
+      expect(mockParseEmbeddedCbor).toHaveBeenCalledWith(itemC);
     });
 
     it("produces a nameSpaces Map preserving namespace insertion order", () => {
@@ -115,7 +115,7 @@ describe("assembleIssuerSigned", () => {
       ]);
     });
 
-    it("maps each namespace to an array of embeddedCbor-wrapped items", () => {
+    it("maps each namespace to an array of parsed Tag 24 items", () => {
       const itemA = new Uint8Array([0x01]);
       const itemB = new Uint8Array([0x02]);
       const nameSpaces = new Map<string, Uint8Array[]>([
@@ -127,8 +127,8 @@ describe("assembleIssuerSigned", () => {
       const nsMap = getEncodedMap().get("nameSpaces") as Map<string, unknown[]>;
       const items = nsMap.get("org.iso.18013.5.1");
       expect(items).toEqual([
-        { type: "embedded-cbor", bytes: itemA },
-        { type: "embedded-cbor", bytes: itemB },
+        { type: "parsed-tag24", bytes: itemA },
+        { type: "parsed-tag24", bytes: itemB },
       ]);
     });
 
@@ -141,7 +141,7 @@ describe("assembleIssuerSigned", () => {
 
       const nsMap = getEncodedMap().get("nameSpaces") as Map<string, unknown[]>;
       expect(nsMap.get("org.iso.18013.5.1")).toEqual([]);
-      expect(mockEmbeddedCbor).not.toHaveBeenCalled();
+      expect(mockParseEmbeddedCbor).not.toHaveBeenCalled();
     });
   });
 });

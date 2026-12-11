@@ -17,11 +17,15 @@ function makeIssuerAuth(): IssuerAuth {
   ];
 }
 
+function tag24(inner: number[]): Uint8Array {
+  return new Uint8Array([0xd8, 0x18, 0x40 + inner.length, ...inner]);
+}
+
 describe("assembleIssuerSigned byte-level encoding", () => {
-  it("produces spec-correct IssuerSigned bytes with items verbatim as Tag 24", () => {
+  it("produces spec-correct IssuerSigned bytes with each pre-encoded Tag 24 item exactly once", () => {
     const nameSpaces = new Map<string, Uint8Array[]>([
-      ["ns", [new Uint8Array([0x01]), new Uint8Array([0x02, 0x03])]],
-      ["n2", [new Uint8Array([0x04])]],
+      ["ns", [tag24([0x01]), tag24([0x02, 0x03])]],
+      ["n2", [tag24([0x04])]],
     ]);
 
     const result = assembleIssuerSigned(nameSpaces, makeIssuerAuth());
@@ -52,15 +56,15 @@ describe("assembleIssuerSigned byte-level encoding", () => {
   it("preserves namespace insertion order in the encoded output", () => {
     const forward = assembleIssuerSigned(
       new Map<string, Uint8Array[]>([
-        ["ns", [new Uint8Array([0x01])]],
-        ["n2", [new Uint8Array([0x04])]],
+        ["ns", [tag24([0x01])]],
+        ["n2", [tag24([0x04])]],
       ]),
       makeIssuerAuth(),
     );
     const reversed = assembleIssuerSigned(
       new Map<string, Uint8Array[]>([
-        ["n2", [new Uint8Array([0x04])]],
-        ["ns", [new Uint8Array([0x01])]],
+        ["n2", [tag24([0x04])]],
+        ["ns", [tag24([0x01])]],
       ]),
       makeIssuerAuth(),
     );
@@ -95,7 +99,7 @@ describe("assembleIssuerSigned byte-level encoding", () => {
 
   it("returns a Uint8Array beginning with the IssuerSigned map header (A2)", () => {
     const result = assembleIssuerSigned(
-      new Map<string, Uint8Array[]>([["ns", [new Uint8Array([0x01])]]]),
+      new Map<string, Uint8Array[]>([["ns", [tag24([0x01])]]]),
       makeIssuerAuth(),
     );
 
